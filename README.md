@@ -26,6 +26,7 @@ Production-tested скиллы от команды EdgeLab — для кодин
 | **Кодинг** | 11 | loop-coding, fast-loop-coding, mcp-builder, mcp-api-build, cross-review, dev-pipeline, server-doctor, agent-browser, senior-brainstorm, remote-agent-desktop, security-audit |
 | **Контент** | 3 | content-engine, present, seo-tune |
 | **Соцсети** | 8 | instagram-superpower, carousel-instagram, reels, reels-analytics-for-brokers, youtube-producer, youtube-thumbnail, threads-content, twitter (создание) |
+| **Рассылки и воронки** | 1 | chatplace-telegram-broadcast |
 | **AI-генерация** | 5 | codex-image, higgsfield-generate, higgsfield-soul-id, higgsfield-product-photoshoot, higgsfield-marketplace-cards |
 | **Сайты и приложения** | 2 | workshop, agentos-content |
 | **Визуализация** | 3 | excalidraw, miro-board, datawrapper |
