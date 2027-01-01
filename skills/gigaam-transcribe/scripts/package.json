@@ -1,0 +1,15 @@
+{
+  "name": "gigaam-transcribe-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "transcribe-cpp": "0.6.0"
+  },
+  "overrides": {
+    "koffi": "3.6.0"
+  }
+}
