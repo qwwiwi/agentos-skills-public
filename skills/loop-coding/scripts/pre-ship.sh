@@ -25,7 +25,7 @@ check "tests green" bash "$(dirname "${BASH_SOURCE[0]}")/test-runner.sh" auto
 # Review clean (no critical/high)
 if [[ -f "$RUN_DIR/REVIEW.md" ]]; then
   check "no critical/high in REVIEW.md" \
-    bash -c "! grep -qE '\[(critical|high)\]' '$RUN_DIR/REVIEW.md'"
+    bash -c '! grep -qE "\[(critical|high)\]" "$1"' _ "$RUN_DIR/REVIEW.md"
 fi
 
 # Branch clean: no uncommitted, staged, or untracked working-tree changes
@@ -35,12 +35,12 @@ check "no untracked files" bash -c "[[ -z \"\$(git ls-files --others --exclude-s
 
 # Not on main/master/production/release
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-check "not on protected branch" bash -c "[[ '$BRANCH' != 'main' && '$BRANCH' != 'master' && '$BRANCH' != 'production' && '$BRANCH' != release/* ]]"
+check "not on protected branch" bash -c '[[ "$1" != main && "$1" != master && "$1" != production && "$1" != release/* ]]' _ "$BRANCH"
 
 # Branch is rebased onto base (no commits in base that are not in HEAD)
 if git rev-parse --verify "$BASE_BRANCH" >/dev/null 2>&1; then
   BEHIND=$(git rev-list --count "HEAD..$BASE_BRANCH" 2>/dev/null || echo 1)
-  check "branch rebased onto $BASE_BRANCH (0 commits behind)" bash -c "[[ '$BEHIND' == '0' ]]"
+  check "branch rebased onto $BASE_BRANCH (0 commits behind)" test "$BEHIND" = 0
 else
   echo "  SKIP: base branch $BASE_BRANCH not found locally"
 fi

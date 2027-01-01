@@ -256,12 +256,14 @@ attached». Текущий `mediaFileId` в `get_detail` не виден (тол
 
 ## Рассылка по меткам
 
+Два разных вызова:
+
+- `mailings_update {mailingId, name, tags, withoutTags}` – название и аудитория. Других
+  полей он не принимает (`sentAt` → «Unknown parameters») и ничего не отправляет.
+- `mailings_send {mailingId, sentAt?, sentTimezone?}` – отправка. **Без `sentAt` рассылка
+  уходит сразу**, с `sentAt` встаёт в статус «Запланирована».
+
 ```python
-import datetime as dt
-from zoneinfo import ZoneInfo
-
-send_at = int(dt.datetime(2026, 12, 20, 11, 0, tzinfo=ZoneInfo("Europe/Moscow")).timestamp())
-
 m = call("mailings_create", {"botId": BOT_ID, "name": "Эфир – за час"})
 d = call("automations_get_detail", {"automationId": m["automationId"]})
 msg = d["steps"][0]["messages"][0]["id"]
@@ -269,25 +271,37 @@ call("automations_messages_update", {"messageId": msg, "text": "<b>Через ч
 call("automations_messages_attach_media", {"messageId": msg, "mediaFileId": MEDIA_ID})
 call("automations_inline_buttons_create", {"messageId": msg, "text": "Войти в эфир",
                                            "url": "<ссылка участника с UTM>"})
-# Аудитория и время – ОДНИМ вызовом: без sentAt рассылка уходит сразу.
+# 1. Аудитория. Ничего не отправляет.
 call("mailings_update", {"mailingId": m["id"],
-                         "tags": [TAG_REGISTERED], "withoutTags": [TAG_ATTENDED],
-                         "sentAt": send_at, "sentTimezone": "Europe/Moscow"})
+                         "tags": [TAG_REGISTERED], "withoutTags": [TAG_ATTENDED, TAG_UNSUBSCRIBED]})
 print(call("mailings_predict_clients", {"mailingId": m["id"]}))   # {"count": N}
 ```
 
-- **`mailings_update` без `sentAt` отправляет рассылку немедленно.** Первый же вызов
-  `mailings_update` должен нести и аудиторию, и `sentAt`.
-- `sentAt` – **целый Unix-таймстамп**. Строка (`"2026-12-20 11:00"`) молча обрезается до
-  года – рассылка встаёт в «Готова к отправке» и может выстрелить в непредсказуемый момент.
+Дальше – тест себе (раздел ниже) и явное «отправляй» от пользователя. Отправка – отдельным
+запуском, не вместе с созданием:
+
+```python
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+when = dt.datetime.strptime("<ГГГГ-ММ-ДД ЧЧ:ММ>", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow"))
+if when <= dt.datetime.now(when.tzinfo):
+    raise SystemExit("это время уже прошло, уточни у пользователя новое")
+call("mailings_send", {"mailingId": MAILING_ID,
+                       "sentAt": int(when.timestamp()), "sentTimezone": "Europe/Moscow"})
+```
+
+- `sentAt` – **целый Unix-таймстамп**, не строка: дату строкой (`"ГГГГ-ММ-ДД ЧЧ:ММ"`) API
+  молча обрезал до года, и рассылка могла выстрелить в непредсказуемый момент.
 - Фильтры называются `tags` / `withoutTags` (UUID меток), **не** `tagIds`.
-- `mailings_predict_clients` – сколько человек получит. Сверь с ожиданием до отправки.
-- После создания перечитай `mailings_list`: статус «Запланирована» и `sentAt` – та дата,
-  что задумана.
+- `mailings_predict_clients` – сколько человек получит. Сверь с ожиданием **до**
+  `mailings_send`.
+- После `mailings_send` с `sentAt` перечитай `mailings_list`: статус «Запланирована» и
+  `sentAt` – та дата, что задумана.
 - Отменить – `mailings_cancel`. Та же рассылка на другую дату или аудиторию –
   `mailings_copy {mailingId, botId, name}`.
-- Если на выбранных метках 0 человек, `mailings_update` отвечает «We did not find any
-  clients for this mailing».
+- Если на выбранных метках 0 человек, ChatPlace отвечает «We did not find any clients for
+  this mailing» – проверь метки.
 - Сегменты – это метки. Сегмент «записался, но не пришёл» = `tags: [записан]` +
   `withoutTags: [пришёл]`. Метку «отписался» добавляй в `withoutTags` всех рассылок.
 
@@ -300,8 +314,8 @@ API ChatPlace не умеет поставить метку конкретном
    кодовое слово (например, `testme<случайные цифры>`), в которой action-блок `add_tag
    test_me` и сообщение «Метка теста стоит». Напиши это слово своему боту.
 2. Для каждой рассылки: `mailings_copy` боевой рассылки → `mailings_update` копии с
-   `tags: [test_me]` **и временным `sentAt` в будущем** → `mailings_predict_clients` должен
-   вернуть 1 → `mailings_update` копии без `sentAt` – она уходит тебе сразу.
+   `tags: [test_me]` → `mailings_predict_clients` должен вернуть 1 → `mailings_send` копии
+   без `sentAt` – она уходит тебе сразу.
 3. Проверь на телефоне: картинка на месте, жирный работает, каждая кнопка открывает то,
    что нужно, переходные кнопки ведут на правильный блок.
 4. Покажи пользователю (если рассылку собирает агент) и получи явное «отправляй».
@@ -437,8 +451,9 @@ python3 scripts/funnel_stage.py --limit 500 --csv stages.csv
 5. **Ровно одна связь на блок.** Переподключал по ходу сборки – пересобери воронку.
 6. **Картинки:** `hasMedia: true` у каждого блока, где баннер задуман.
 7. **Реф-ссылки ведут на актуальную воронку** и несут метку события и метку источника.
-8. **Рассылка:** `sentAt` целым числом, `sentTimezone`, аудитория сверена через
-   `mailings_predict_clients`, в `withoutTags` – «отписался».
+8. **Рассылка:** аудитория задана через `mailings_update` и сверена через
+   `mailings_predict_clients`, в `withoutTags` – «отписался»; отправка – `mailings_send`
+   с `sentAt` целым числом и `sentTimezone`.
 9. **Тест себе пройден** и пользователь сказал «отправляй».
 10. **Первый живой заход прочитан в `chats_messages`.**
 

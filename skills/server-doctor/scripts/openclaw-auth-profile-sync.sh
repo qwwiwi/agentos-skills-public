@@ -258,6 +258,10 @@ run_remote_mode() {
   local host="$2"
   local profile_id="$3"
 
+  # The remote shell parses this string again: accept only characters that are inert there.
+  [[ "$profile_id" =~ ^[A-Za-z0-9:._@+-]+$ ]] || die "--profile-id has unexpected characters"
+  [[ "$host" != -* ]] || die "--host must not start with a dash"
+
   ssh "$host" "python3 - '$mode' '__DEFAULT_OPENCLAW__' '$profile_id'" <<'PY'
 from __future__ import annotations
 

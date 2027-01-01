@@ -39,7 +39,7 @@ fi
 # loop it comes from API data rather than from a human. Anything outside the
 # shortcode alphabet is rejected rather than escaped — there is no legitimate
 # reel code that needs more than this.
-if ! printf '%s' "$CODE" | grep -Eq '^[A-Za-z0-9_-]{1,64}$'; then
+if [[ ! "$CODE" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
   log "invalid reel code (expected [A-Za-z0-9_-], 1-64 chars)"
   exit 2
 fi

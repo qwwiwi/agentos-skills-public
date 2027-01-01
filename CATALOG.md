@@ -52,9 +52,9 @@ Production-tested скиллы для Claude Code. Здесь — sanitize-ве�
 
 | Скилл | Что делает | Статус |
 |-------|------------|--------|
-| `instagram-superpower` | Аналитика аккаунта и конкурентов через [Loore](https://docs.loore.ai) + скачивание рилсов и постов через Cobalt | available |
+| `instagram-superpower` | Аналитика аккаунта и конкурентов через [Loore](https://docs.loore.ai) и скачивание рилсов, постов и сторис – всё одним ключом Loore | available |
 | `carousel-instagram` | Карусели для Instagram: слайды 1080×1350 из текста и фото, HTML/CSS + Playwright-рендер | available |
-| `reels` | Сценарии Reels — 5 форматов | available |
+| `reels` | Сценарии Reels – 5 форматов. Устарел: для разбора рилсов берите `reel-radar` | deprecated |
 | `youtube-producer` | YouTube long-form | available |
 | `youtube-thumbnail` | YouTube-обложки 1920×1080: лицо из кадров + gpt-image + наложение текста/шрифта | available |
 | `threads-content` | Контент для Threads | available |

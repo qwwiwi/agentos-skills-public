@@ -6,6 +6,12 @@ LANG="${1:?lang required}"
 MODULE="${2:?module name required}"
 RUN_DIR="${3:-}"
 
+# The name is written into source code that a test runner executes later.
+if [[ "$MODULE" == *[\'\\]* || "$MODULE" == *$'\n'* || "$MODULE" == *$'\r'* ]]; then
+  echo "module name must not contain quotes, backslashes or line breaks" >&2
+  exit 1
+fi
+
 TESTS_DIR="tests"
 [[ -n "$RUN_DIR" && -d "$RUN_DIR/tests" ]] && TESTS_DIR="$RUN_DIR/tests"
 
