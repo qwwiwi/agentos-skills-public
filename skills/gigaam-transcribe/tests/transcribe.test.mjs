@@ -48,7 +48,7 @@ test('the command explains what is wrong before loading anything', () => {
   const dir = mkdtempSync(join(tmpdir(), 'gigaam-test-'));
   try {
     const run = (...args) => spawnSync(process.execPath, [cli, ...args], {
-      encoding: 'utf8', env: { ...process.env, GIGAAM_HOME: join(dir, 'empty') },
+      encoding: 'utf8', env: { ...process.env, HOME: join(dir, 'empty') },
     });
     const missing = run(join(dir, 'no.ogg'));
     assert.equal(missing.status, 1);

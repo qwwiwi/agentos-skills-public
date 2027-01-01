@@ -18,8 +18,12 @@ const installer = fileURLToPath(new URL('../scripts/install.sh', import.meta.url
 const dir = mkdtempSync(join(tmpdir(), 'gigaam-review-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
+// The one folder of an installation under a given HOME.
+const folderIn = (userHome) => join(userHome, '.local', 'share', 'gigaam-transcribe');
+
 // An "installation" whose library answers with what it was given.
-const home = join(dir, 'home');
+const userHome = join(dir, 'home');
+const home = folderIn(userHome);
 const pkg = join(home, 'node_modules', 'transcribe-cpp');
 mkdirSync(join(pkg, 'dist'), { recursive: true });
 writeFileSync(join(pkg, 'package.json'), '{"type":"module"}');
@@ -44,7 +48,7 @@ export class TranscribeModel {
 
 const run = (args, env = {}) => spawnSync(process.execPath, [cli, ...args], {
   encoding: 'utf8',
-  env: { ...process.env, GIGAAM_HOME: home, GIGAAM_MIN_FREE_MB: '0', TRANSCRIBE_BACKENDS: '', ...env },
+  env: { ...process.env, HOME: userHome, GIGAAM_MIN_FREE_MB: '0', TRANSCRIBE_BACKENDS: '', ...env },
 });
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args]);
 const tone = (name, seconds, ...codec) => {
@@ -149,89 +153,119 @@ for (const name of ['npm', 'curl']) {
   writeFileSync(join(bin, name), '#!/bin/sh\nexit 97\n');
   chmodSync(join(bin, name), 0o755);
 }
-const install = (target) => spawnSync('bash', [installer], {
-  encoding: 'utf8',
-  env: { ...process.env, GIGAAM_HOME: target, PATH: `${bin}:${process.env.PATH}` },
-});
 const MARKER = '.gigaam-transcribe';
+const install = (fakeHome, { script = installer, cwd = dir, env = {} } = {}) => spawnSync('bash', [script], {
+  cwd,
+  encoding: 'utf8',
+  env: { ...process.env, HOME: fakeHome, PATH: `${bin}:${process.env.PATH}`, ...env },
+});
+// A fresh HOME and the installation folder in it (not created yet).
+const fresh = (name) => {
+  const fakeHome = join(dir, name);
+  mkdirSync(join(fakeHome, '.local', 'share'), { recursive: true });
+  return [fakeHome, folderIn(fakeHome)];
+};
 
 test('the installer does not write into somebody else’s folder', () => {
-  const project = join(dir, 'project');
-  mkdirSync(project);
-  writeFileSync(join(project, 'package.json'), 'mine');
-  const result = install(project);
+  const [fakeHome, target] = fresh('foreign');
+  mkdirSync(join(target, '.tmp.backup'), { recursive: true });
+  writeFileSync(join(target, '.tmp.backup', 'notes'), 'mine');
+  writeFileSync(join(target, 'package.json'), 'mine');
+  const result = install(fakeHome);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /не пуста/);
-  assert.equal(readFileSync(join(project, 'package.json'), 'utf8'), 'mine');
-  assert.deepEqual(readdirSync(project), ['package.json']);
+  assert.equal(readFileSync(join(target, 'package.json'), 'utf8'), 'mine');
+  assert.equal(readFileSync(join(target, '.tmp.backup', 'notes'), 'utf8'), 'mine');
+  assert.deepEqual(readdirSync(target).sort(), ['.tmp.backup', 'package.json']);
 });
 
 test('the installer refuses a symlink as its folder', () => {
+  const [fakeHome, target] = fresh('linked');
   const real = join(dir, 'real');
   mkdirSync(real);
-  symlinkSync(real, join(dir, 'link'));
-  for (const target of [join(dir, 'link'), `${join(dir, 'link')}/`]) {
-    const result = install(target);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /ссылка/);
-  }
+  symlinkSync(real, target);
+  const result = install(fakeHome);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /ссылка/);
   assert.deepEqual(readdirSync(real), []);
 });
 
 test('the installer refuses symlinks in place of its files', () => {
   for (const name of ['SHA256SUMS', 'GigaAM-Dev-Q8_0.gguf.part', 'package.json']) {
-    const target = join(dir, `links-${name}`);
+    const [fakeHome, target] = fresh(`links-${name}`);
     const victim = join(dir, `victim-${name}`);
     mkdirSync(target);
     writeFileSync(victim, 'mine');
     writeFileSync(join(target, MARKER), '');
     symlinkSync(victim, join(target, name));
-    const result = install(target);
+    const result = install(fakeHome);
     assert.equal(result.status, 1, name);
     assert.match(result.stderr, /ссылка/, name);
     assert.equal(readFileSync(victim, 'utf8'), 'mine', name);
   }
 });
 
+test('a HOME that is empty or relative is refused before anything is written', () => {
+  const cwd = join(dir, 'nohome');
+  mkdirSync(cwd);
+  const record = tone('nohome.wav', 1);
+  for (const value of ['', 'relative']) {
+    const installed = install(value, { cwd });
+    assert.equal(installed.status, 1, installed.stderr);
+    assert.match(installed.stderr, /HOME/);
+    for (const args of [[record], ['--check']]) {
+      const result = run(args, { HOME: value });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /HOME/);
+    }
+  }
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
 test('a second installer stops at the lock and leaves it', () => {
-  const target = join(dir, 'busy');
+  const [fakeHome, target] = fresh('busy');
   mkdirSync(join(target, '.lock'), { recursive: true });
-  const result = install(target);
+  const result = install(fakeHome);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /уже идёт/);
   assert.ok(existsSync(join(target, '.lock')));
 });
 
 test('a failed installation releases the lock and can be repeated', () => {
-  const target = join(dir, 'again');
+  const [fakeHome, target] = fresh('again');
   for (let attempt = 0; attempt < 2; attempt++) {
-    const result = install(target);
+    const result = install(fakeHome);
     assert.equal(result.status, 97, result.stderr); // the stand-in for npm
     assert.deepEqual(readdirSync(target).filter((name) => name.startsWith('.')), [MARKER]);
   }
 });
 
-test('temporary folders left by a killed installation are removed', () => {
-  const target = join(dir, 'killed');
-  mkdirSync(join(target, '.tmp.abc123'), { recursive: true });
+test('the installer deletes no temporary folder but its own', () => {
+  const [fakeHome, target] = fresh('leftovers');
+  const kept = ['.tmp.abc123', '.tmp.backup'];
+  for (const name of kept) {
+    mkdirSync(join(target, name), { recursive: true });
+    writeFileSync(join(target, name, 'notes'), 'mine');
+  }
   writeFileSync(join(target, MARKER), '');
-  install(target);
-  assert.deepEqual(readdirSync(target).filter((name) => name.startsWith('.')), [MARKER]);
+  const result = install(fakeHome);
+  assert.equal(result.status, 97, result.stderr);
+  for (const name of kept) {
+    assert.equal(readFileSync(join(target, name, 'notes'), 'utf8'), 'mine', name);
+    assert.ok(result.stdout.includes(join(target, name)), name);
+  }
+  assert.deepEqual(readdirSync(target).filter((name) => name.startsWith('.')).sort(), [MARKER, ...kept].sort());
 });
 
-test('a search path for cd does not send a relative folder elsewhere', () => {
-  const elsewhere = join(dir, 'other');
-  const here = join(dir, 'here');
-  const spy = join(dir, 'spy');
-  for (const folder of [join(elsewhere, 'stt'), here, spy]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(spy, 'npm'), '#!/bin/sh\npwd >&2\nexit 97\n');
-  chmodSync(join(spy, 'npm'), 0o755);
-  writeFileSync(join(spy, 'curl'), '#!/bin/sh\nexit 97\n');
-  chmodSync(join(spy, 'curl'), 0o755);
-  const result = spawnSync('bash', [installer], {
-    cwd: here,
-    encoding: 'utf8',
-    env: { ...process.env, CDPATH: elsewhere, GIGAAM_HOME: 'stt', PATH: `${spy}:${process.env.PATH}` },
+test('a search path for cd does not send the installer to other scripts', () => {
+  const [fakeHome, target] = fresh('cdpath');
+  const other = join(dir, 'other');
+  mkdirSync(join(other, 'scripts'), { recursive: true });
+  const result = install(fakeHome, {
+    script: 'scripts/install.sh',
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env: { CDPATH: other },
   });
-  assert.match(result.stderr, /here\/stt$/m);
+  assert.equal(result.status, 97, result.stderr);
+  assert.ok(existsSync(join(target, 'package-lock.json')));
 });

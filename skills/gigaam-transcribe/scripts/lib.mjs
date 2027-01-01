@@ -1,6 +1,6 @@
 // Pure logic of the transcriber: arguments, platform, memory parsing, name fixes.
 // No model and no native library here, so the tests run without them.
-import { extname } from 'node:path';
+import { extname, isAbsolute, join } from 'node:path';
 
 export const SAMPLE_RATE = 16000;
 export const NODE_MIN_MAJOR = 22; // what transcribe-cpp 0.6.0 declares
@@ -42,6 +42,14 @@ export function checkNodeVersion(version) {
   if (Number(version.split('.')[0]) < NODE_MIN_MAJOR) {
     throw new UserError(`Нужен Node.js ${NODE_MIN_MAJOR} или новее, у вас ${version}. Обновите Node.js.`);
   }
+}
+
+// The one folder of the installation, the same as in install.sh.
+export function installDir(userHome = process.env.HOME) {
+  if (!userHome || !isAbsolute(userHome)) {
+    throw new UserError('Переменная HOME пуста или не является абсолютным путём.');
+  }
+  return join(userHome, '.local', 'share', 'gigaam-transcribe');
 }
 
 // The library ships native builds for these only, the Linux ones against glibc.

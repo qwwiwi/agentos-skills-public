@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Installs the GigaAM transcriber: the pinned npm packages and the pinned model.
-# Usage: bash install.sh            (into ~/.local/share/gigaam-transcribe)
-#        GIGAAM_HOME=/dir bash install.sh
+# Usage: bash install.sh            (always into $HOME/.local/share/gigaam-transcribe)
 set -euo pipefail
-# With it, cd into a relative folder could land in another one of the same name.
+# With it, cd into the script's relative folder could land in another one of the same name.
 unset CDPATH
 
 MODEL_REPO="alesha-pro/GigaAM-Dev-GGUF"
@@ -17,10 +16,7 @@ NEED_DISK_KB=1048576
 MARKER=".gigaam-transcribe"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET="${GIGAAM_HOME:-$HOME/.local/share/gigaam-transcribe}"
 BASE_URL="https://huggingface.co/$MODEL_REPO/resolve/$MODEL_REVISION"
-# A trailing slash would hide a symlink from the check below.
-while [[ "$TARGET" == ?*/ || "$TARGET" == ?*/. ]]; do TARGET="${TARGET%[/.]}"; done
 
 say() { echo "[gigaam] $*"; }
 fail() { echo "[gigaam] Ошибка: $*" >&2; exit 1; }
@@ -37,6 +33,10 @@ fetch() {
   curl --fail --location --proto '=https' --retry 3 --connect-timeout 30 --show-error "$@"
 }
 
+# Before anything is written: an empty or relative HOME would put the folder elsewhere.
+[[ "${HOME:-}" == /* ]] || fail "переменная HOME пуста или не является абсолютным путём."
+TARGET="$HOME/.local/share/gigaam-transcribe"
+
 command -v node >/dev/null 2>&1 || fail "не найден Node.js. Установите версию $NODE_MIN или новее."
 node_version="$(node -p 'process.versions.node')"
 [ "${node_version%%.*}" -ge "$NODE_MIN" ] || fail "нужен Node.js $NODE_MIN или новее, у вас $node_version."
@@ -49,13 +49,13 @@ node -e 'import(require("node:url").pathToFileURL(process.argv[1]).href)
   .then((lib) => lib.checkPlatform())
   .catch((error) => { console.error(`[gigaam] Ошибка: ${error.message}`); process.exit(1); })' "$SCRIPT_DIR/lib.mjs"
 
-[ ! -L "$TARGET" ] || fail "$TARGET – символическая ссылка. Укажите в GIGAAM_HOME настоящую папку."
+[ ! -L "$TARGET" ] || fail "$TARGET – символическая ссылка. Стоп: в неё не пишу."
 if [ -e "$TARGET" ]; then
   [ -d "$TARGET" ] || fail "$TARGET – не папка."
   if [ ! -f "$TARGET/$MARKER" ]; then
     foreign="$(find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .lock ! -name .DS_Store)"
     [ -z "$foreign" ] \
-      || fail "папка $TARGET не пуста и создана не этим скиллом. Укажите в GIGAAM_HOME пустую или новую папку."
+      || fail "папка $TARGET не пуста и создана не этим скиллом. Переименуйте или перенесите её и запустите снова."
   fi
 fi
 
@@ -69,8 +69,11 @@ cleanup() {
   rmdir "$lock" 2>/dev/null || true
 }
 trap cleanup EXIT
-# Left by an installation that was killed; the lock is ours, so nobody uses them.
-rm -rf "$TARGET"/.tmp.??????
+# A killed installation may leave its temporary folder. Only this run's one is deleted.
+for left in "$TARGET"/.tmp.*; do
+  [ -e "$left" ] || continue
+  say "в папке есть $left – установщик это не трогает. Если это остаток прерванной установки, удалите вручную."
+done
 
 for name in "$MARKER" package.json package-lock.json node_modules SHA256SUMS "$MODEL_FILE" "$MODEL_FILE.part"; do
   [ ! -L "$TARGET/$name" ] || fail "$TARGET/$name – символическая ссылка. Стоп: в неё не пишу."
@@ -83,7 +86,7 @@ free_kb="$(df -Pk "$TARGET" | awk 'NR==2 {print $4}')"
 
 say "ставлю пакеты в $TARGET (версии закреплены, установочные скрипты пакетов не запускаются)"
 cp "$SCRIPT_DIR/package.json" "$SCRIPT_DIR/package-lock.json" "$TARGET/"
-(cd "$TARGET" && npm ci --ignore-scripts --omit=dev --include=optional --no-audit --no-fund)
+(cd -P "$TARGET" && npm ci --ignore-scripts --omit=dev --include=optional --no-audit --no-fund)
 
 say "сверяю контрольную сумму на странице модели"
 fetch --silent --output "$tmp/SHA256SUMS" "$BASE_URL/SHA256SUMS" || fail "не удалось скачать SHA256SUMS."
@@ -106,5 +109,5 @@ else
   say "модель скачана, сумма совпала"
 fi
 
-GIGAAM_HOME="$TARGET" node "$SCRIPT_DIR/transcribe.mjs" --check
+node "$SCRIPT_DIR/transcribe.mjs" --check
 say "готово: node \"$SCRIPT_DIR/transcribe.mjs\" <запись>"

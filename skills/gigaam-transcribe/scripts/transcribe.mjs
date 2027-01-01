@@ -3,19 +3,16 @@
 // The recording is never sent anywhere. Install first: bash install.sh
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, freemem, tmpdir } from 'node:os';
+import { freemem, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
   DEMUXERS, LONG_SECONDS, MAX_SECONDS, MIN_FREE_MB, SAMPLE_RATE, USAGE, UserError,
-  checkNodeVersion, fixNames, parseArgs, parseMeminfo, parseVmStat,
+  checkNodeVersion, fixNames, installDir, parseArgs, parseMeminfo, parseVmStat,
 } from './lib.mjs';
 
 const MODEL_FILE = 'GigaAM-Dev-Q8_0.gguf';
-const home = process.env.GIGAAM_HOME || join(homedir(), '.local', 'share', 'gigaam-transcribe');
-const library = join(home, 'node_modules', 'transcribe-cpp', 'dist', 'index.js');
-const model = join(home, MODEL_FILE);
 
 const note = (message) => process.stderr.write(`[gigaam] ${message}\n`);
 
@@ -96,17 +93,20 @@ function decode(file, track) {
 }
 
 async function loadLibrary() {
+  const home = installDir();
+  const library = join(home, 'node_modules', 'transcribe-cpp', 'dist', 'index.js');
+  const model = join(home, MODEL_FILE);
   if (!existsSync(library) || !existsSync(model)) {
     throw new UserError(`Не установлено (искал в ${home}). Запустите: bash install.sh из папки scripts этого скилла.`);
   }
   // Read by the native library when it starts: a GPU driver is never touched.
   process.env.TRANSCRIBE_BACKENDS = 'cpu';
-  return import(pathToFileURL(library).href);
+  return { ...await import(pathToFileURL(library).href), model };
 }
 
 // The library splits long recordings itself, so the sound goes in whole.
 async function recognise(pcm, threads) {
-  const { TranscribeModel } = await loadLibrary();
+  const { TranscribeModel, model } = await loadLibrary();
   const loaded = await TranscribeModel.load(model, { backend: 'cpu' });
   // model.transcribe() drops the thread count, so the session is opened by hand.
   const session = loaded.createSession({ nThreads: threads });
