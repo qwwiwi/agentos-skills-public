@@ -132,6 +132,19 @@ class InstagramDownload(Sandbox):
         self.assertEqual(slide.returncode, 0, slide.stderr)
         self.assertEqual(FakeLoore.calls[-1][1]["index"], 2)
 
+    def test_transcribe_mode_hands_the_audio_to_groq_voice(self) -> None:
+        ffmpeg = self.tmp / "bin" / "ffmpeg"
+        # Stub: write the output file, the argument before the final -y.
+        ffmpeg.write_text('#!/usr/bin/env bash\necho audio > "${@: -2:1}"\n')
+        ffmpeg.chmod(0o755)
+        transcribe = self.tmp / ".claude" / "skills" / "groq-voice"
+        transcribe.mkdir(parents=True)
+        (transcribe / "transcribe.sh").write_text('echo "Transcript: $1"\n')
+        result = self.run_script(str(IG / "download.sh"),
+                                 "https://www.instagram.com/reel/AbC/", "transcribe")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"Transcript: {self.tmp / 'downloads' / 'AbC.ogg'}")
+
 
 class Watchlist(Sandbox):
     def setUp(self) -> None:
