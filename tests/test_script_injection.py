@@ -97,10 +97,21 @@ class InstagramDownload(Sandbox):
             "LOORE_API_BASE": f"http://127.0.0.1:{server.server_address[1]}",
             "DOWNLOAD_DIR": str(self.tmp / "downloads"),
         })
-        # The old route read this file before it built the remote command.
-        secrets = self.tmp / ".secrets" / "cobalt"
-        secrets.mkdir(parents=True)
-        (secrets / "api-key").write_text("dummy")
+
+    def test_usual_link_forms_are_accepted(self) -> None:
+        for link in (
+            "instagram.com/reel/AbC/",
+            "http://www.instagram.com/reel/AbC",
+            "https://m.instagram.com/reel/AbC/?igsh=x%3D%3D#part",
+        ):
+            result = self.run_script(str(IG / "download.sh"), link)
+            self.assertEqual(result.returncode, 0, f"{link}: {result.stderr}")
+            self.assertEqual(FakeLoore.calls[-1][1]["url"], "https://www.instagram.com/reel/AbC/")
+
+    def test_highlight_is_not_taken_for_a_story(self) -> None:
+        result = self.run_script(str(IG / "download.sh"), "https://www.instagram.com/stories/highlights/123/")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(FakeLoore.calls, [])
 
     def test_link_with_shell_code_is_not_executed(self) -> None:
         for link in (
@@ -147,11 +158,6 @@ class InstagramDownload(Sandbox):
 
 
 class Watchlist(Sandbox):
-    def setUp(self) -> None:
-        super().setUp()
-        # Where the old script kept the list; it failed early without this directory.
-        (self.tmp / ".secrets" / "cobalt").mkdir(parents=True)
-
     def test_username_is_not_executed(self) -> None:
         name = "x'+str(__import__('os').system('touch \"$CANARY\"'))+'"
         for action in ("add", "remove"):
@@ -223,6 +229,17 @@ class LoopCoding(Sandbox):
         result = self.run_script(str(self.SCRIPTS / "scaffold-tests.sh"), "typescript", module)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(list(self.tmp.glob("tests/*")), [])
+
+    def test_usual_names_still_work(self) -> None:
+        bar = self.run_script(str(self.SCRIPTS / "milestone-render.sh"), "2")
+        self.assertIn("Audit", bar.stdout)
+        self.assertNotIn("ResearchAudit", bar.stdout)
+        for slug in ("feature/login", "миграция"):
+            run = self.run_script(str(self.SCRIPTS / "init-run.sh"), slug, str(self.tmp / "runs"))
+            self.assertEqual(run.returncode, 0, f"{slug}: {run.stderr}")
+        for module in ("app/[id]/page", "@org/pkg"):
+            made = self.run_script(str(self.SCRIPTS / "scaffold-tests.sh"), "typescript", module)
+            self.assertEqual(made.returncode, 0, f"{module}: {made.stderr}")
 
     def test_slug_does_not_get_into_the_sed_program(self) -> None:
         result = self.run_script(str(self.SCRIPTS / "init-run.sh"), "x|g;w stolen;#", str(self.tmp / "runs"))

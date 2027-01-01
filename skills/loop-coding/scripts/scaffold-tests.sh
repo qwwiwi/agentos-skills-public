@@ -7,8 +7,8 @@ MODULE="${2:?module name required}"
 RUN_DIR="${3:-}"
 
 # The name is written into source code that a test runner executes later.
-if [[ ! "$MODULE" =~ ^[A-Za-z0-9_./-]+$ ]]; then
-  echo "module name may contain only letters, digits and _ . / -" >&2
+if [[ "$MODULE" == *[\'\\]* || "$MODULE" == *$'\n'* || "$MODULE" == *$'\r'* ]]; then
+  echo "module name must not contain quotes, backslashes or line breaks" >&2
   exit 1
 fi
 

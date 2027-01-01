@@ -38,10 +38,10 @@ url, out_dir, slide = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
 base = os.environ.get("LOORE_API_BASE", "https://mcp.loore.ai").rstrip("/")
 spend_id = os.environ.get("LOORE_SPEND_AUTHORIZATION_ID", "").strip()
 
-HOST = r"https://(?:www\.)?instagram\.com/"
-QUERY = r"/?(?:\?[A-Za-z0-9_=&%.\-]*)?"
-media = re.fullmatch(HOST + r"(?:[A-Za-z0-9._]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_\-]+)" + QUERY, url)
-story = re.fullmatch(HOST + r"stories/[A-Za-z0-9._]+/([0-9]+)" + QUERY, url)
+HOST = r"(?:https?://)?(?:www\.|m\.)?instagram\.com/"
+QUERY = r"/?(?:\?[A-Za-z0-9_=&%.\-]*)?(?:#[A-Za-z0-9_=&%.\-]*)?"
+media = re.fullmatch(HOST + r"(?:[A-Za-z0-9._]+/)?(reel|reels|p|tv)/([A-Za-z0-9_\-]+)" + QUERY, url)
+story = re.fullmatch(HOST + r"stories/(?!highlights/)[A-Za-z0-9._]+/([0-9]+)" + QUERY, url)
 
 def die(message):
     print(f"ERROR: {message}", file=sys.stderr)
@@ -53,11 +53,14 @@ if slide and not re.fullmatch(r"[0-9]{1,2}", slide):
 if story:
     name, body = story.group(1), {"story_id": story.group(1)}
 elif media:
-    name, body = media.group(1), {"url": url}
+    kind, name = media.groups()
+    # Only the checked parts of the link are sent on.
+    body = {"url": f"https://www.instagram.com/{kind}/{name}/"}
     if slide:
         name, body["index"] = f"{name}-{slide}", int(slide)
 else:
-    die("not a link to an Instagram reel, post or story")
+    die("not a link to an Instagram reel, post or story (for a /share/ link open it in a "
+        "browser and copy the final address; highlights are not supported by this script)")
 
 if spend_id:
     body["spend_authorization_id"] = spend_id

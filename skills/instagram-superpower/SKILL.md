@@ -41,6 +41,10 @@ description: >
 | Watchlist | `~/.config/instagram-superpower/watchlist.json` (override: `INSTAGRAM_WATCHLIST`) |
 | Downloaded files | `/tmp/downloads/` (override: `DOWNLOAD_DIR`) |
 
+Updating from an older version: the watchlist used to live in another folder under
+`~/.secrets/`. If `watchlist.sh list` is suddenly empty, copy your old `watchlist.json`
+to the path above.
+
 ### How it all connects
 
 ```

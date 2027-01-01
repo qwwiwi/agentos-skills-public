@@ -258,12 +258,11 @@ run_remote_mode() {
   local host="$2"
   local profile_id="$3"
 
-  # The remote shell parses this string again, so the user value is quoted for it.
-  local quoted_profile
-  printf -v quoted_profile '%q' "$profile_id"
+  # The remote shell parses this string again: accept only characters that are inert there.
+  [[ "$profile_id" =~ ^[A-Za-z0-9:._@+-]+$ ]] || die "--profile-id has unexpected characters"
   [[ "$host" != -* ]] || die "--host must not start with a dash"
 
-  ssh "$host" "python3 - '$mode' '__DEFAULT_OPENCLAW__' $quoted_profile" <<'PY'
+  ssh "$host" "python3 - '$mode' '__DEFAULT_OPENCLAW__' '$profile_id'" <<'PY'
 from __future__ import annotations
 
 import hashlib
