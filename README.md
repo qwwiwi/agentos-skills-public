@@ -8,7 +8,7 @@ Production-tested скиллы от команды EdgeLab — для кодин
 
 ## Что такое скилл
 
-Скилл — это компактная инструкция для Claude Code, которая активируется по триггеру. Внутри: описание задачи, пошаговый процесс, шаблоны, иногда вспомогательные скрипты. Когда ты пишешь Claude «сделай мне рилс» — он находит скилл `reels` и работает по проверенной методике.
+Скилл — это компактная инструкция для Claude Code, которая активируется по триггеру. Внутри: описание задачи, пошаговый процесс, шаблоны, иногда вспомогательные скрипты. Когда ты пишешь Claude «сделай мне рилс» — он находит подходящий скилл и работает по проверенной методике.
 
 Подробнее: [vibe.edgelab.space](https://vibe.edgelab.space)
 
@@ -25,7 +25,7 @@ Production-tested скиллы от команды EdgeLab — для кодин
 | **Ресерч** | 10 | perplexity, twitter, transcript, markdown-new, groq-voice, reel-radar, chat-archive, topic-monitor, yt-research, telegram-chip |
 | **Кодинг** | 11 | loop-coding, fast-loop-coding, mcp-builder, mcp-api-build, cross-review, dev-pipeline, server-doctor, agent-browser, senior-brainstorm, remote-agent-desktop, security-audit |
 | **Контент** | 3 | content-engine, present, seo-tune |
-| **Соцсети** | 8 | instagram-superpower, carousel-instagram, reels, reels-analytics-for-brokers, youtube-producer, youtube-thumbnail, threads-content, twitter (создание) |
+| **Соцсети** | 8 | instagram-superpower, carousel-instagram, reels (устарел – для разбора берите reel-radar), reels-analytics-for-brokers, youtube-producer, youtube-thumbnail, threads-content, twitter (создание) |
 | **Рассылки и воронки** | 1 | chatplace-telegram-broadcast |
 | **AI-генерация** | 5 | codex-image, higgsfield-generate, higgsfield-soul-id, higgsfield-product-photoshoot, higgsfield-marketplace-cards |
 | **Сайты и приложения** | 2 | workshop, agentos-content |

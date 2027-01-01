@@ -1,9 +1,13 @@
 ---
 name: reels
-description: "Create a production brief (ТЗ) for Instagram Reels: teleprompter script and editor brief. Triggers: /reels, 'write a reel', 'reel brief', 'create reel script', 'editor brief', link to an Instagram reel + adaptation request. Downloads a reference reel, transcribes it, analyzes structure, generates an HTML doc with two blocks: teleprompter script (with timings) and editor brief (visuals, transitions, on-screen text). Format: HTML with dark theme. NOT for: posting reels, video editing, account analytics."
+description: "OUTDATED – for analysing reels use the reel-radar skill. Create a production brief (ТЗ) for Instagram Reels: teleprompter script and editor brief. Triggers: /reels, 'write a reel', 'reel brief', 'create reel script', 'editor brief', link to an Instagram reel + adaptation request. Downloads a reference reel, transcribes it, analyzes structure, generates an HTML doc with two blocks: teleprompter script (with timings) and editor brief (visuals, transitions, on-screen text). Format: HTML with dark theme. NOT for: posting reels, video editing, account analytics."
 ---
 
 # Reels — Production Brief for Instagram Reels
+
+> **Скилл устарел и больше не развивается.** Для разбора рилсов и поиска того, что снимать,
+> возьмите [`reel-radar`](../reel-radar/SKILL.md). Этот файл оставлен как есть – как образец
+> формата ТЗ для суфлёра и монтажёра.
 
 ## Process
 
