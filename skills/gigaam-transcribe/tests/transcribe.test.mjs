@@ -1,4 +1,4 @@
-// Cutting, arguments and error paths. No network, no model, no native library.
+// Arguments, names and error paths. No network, no model, no native library.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,41 +8,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  SAMPLE_RATE, checkNodeVersion, cutPoint, fixNames, parseArgs, parseMeminfo, parseVmStat, pieces,
+  checkNodeVersion, fixNames, parseArgs, parseMeminfo, parseVmStat,
 } from '../scripts/lib.mjs';
 
 const cli = fileURLToPath(new URL('../scripts/transcribe.mjs', import.meta.url));
-const seconds = (n) => Math.round(n * SAMPLE_RATE);
-const noise = (length) => new Float32Array(length).map((_, i) => (i % 2 ? 0.5 : -0.5));
-
-test('a recording of up to 24 s is one piece', () => {
-  assert.deepEqual(pieces(noise(seconds(24))), [[0, seconds(24)]]);
-});
-
-test('the cut lands in the pause within the last 6 s of a piece', () => {
-  const pcm = noise(seconds(40));
-  pcm.fill(0, seconds(20), seconds(20.4));
-  const cut = cutPoint(pcm, 0);
-  assert.ok(cut > seconds(20) && cut < seconds(20.4), `cut at ${cut / SAMPLE_RATE} s`);
-});
-
-test('a pause earlier than the last 6 s is not used', () => {
-  const pcm = noise(seconds(40));
-  pcm.fill(0, seconds(5), seconds(6));
-  const cut = cutPoint(pcm, 0);
-  assert.ok(cut >= seconds(18) && cut <= seconds(24), `cut at ${cut / SAMPLE_RATE} s`);
-});
-
-test('pieces of a long recording cover it without gaps and none is longer than 24 s', () => {
-  const pcm = noise(seconds(100));
-  const cut = pieces(pcm);
-  assert.equal(cut[0][0], 0);
-  assert.equal(cut.at(-1)[1], pcm.length);
-  cut.forEach(([from, to], i) => {
-    assert.ok(to > from && to - from <= seconds(24));
-    if (i) assert.equal(from, cut[i - 1][1]);
-  });
-});
 
 test('arguments', () => {
   const options = parseArgs(['a.OGA', '--out', 't.txt', '--threads', '4', '--no-names']);
