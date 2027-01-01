@@ -21,9 +21,11 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
@@ -36,6 +38,32 @@ MAX_RETRIES = 3
 MAX_RETRY_WAIT_S = 120.0
 
 log = logging.getLogger("loore")
+
+# The Loore key goes only to Loore: https loore.ai hosts, or this machine when the key is
+# a test fake. Same block in every skill that calls Loore (skills are installed one by one).
+_LOORE_NETLOC = re.compile(r"(?:[a-z0-9-]+\.)*loore\.ai(?::443)?")
+_LOCAL_NETLOC = re.compile(r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?")
+
+
+def keyed_request(url: str, key: str, *, data: bytes | None = None,
+                  headers: dict[str, str] | None = None) -> urllib.request.Request:
+    """Build a request with the key, refusing any address that is not Loore.
+
+    The key is an unredirected header: urllib does not repeat it after a redirect.
+
+    Raises:
+        ValueError: the key must not be sent to `url`.
+    """
+    parts = urllib.parse.urlsplit(url)
+    netloc = parts.netloc.lower()
+    loore = parts.scheme == "https" and _LOORE_NETLOC.fullmatch(netloc)
+    local_test = parts.scheme == "http" and key.startswith("test-") and _LOCAL_NETLOC.fullmatch(netloc)
+    if not (loore or local_test):
+        raise ValueError(f"the Loore key is not sent to {parts.scheme}://{parts.hostname}: "
+                         "only https loore.ai is allowed (check LOORE_API_BASE)")
+    request = urllib.request.Request(url, data=data, headers=headers or {})
+    request.add_unredirected_header("Authorization", f"Bearer {key}")
+    return request
 
 
 class LooreError(RuntimeError):
@@ -94,17 +122,20 @@ def api_key() -> str:
 
 def _post(method: str, body: dict[str, Any], key: str) -> tuple[int, dict[str, Any], dict[str, str]]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(
-        f"{BASE_URL}/v1/{method}",
-        data=data,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "agentos-skills/loore-client",
-        },
-    )
+    try:
+        req = keyed_request(
+            f"{BASE_URL}/v1/{method}",
+            key,
+            data=data,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "agentos-skills/loore-client",
+            },
+        )
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        raise SystemExit(3) from None
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             return resp.status, json.loads(resp.read().decode("utf-8", errors="replace")), dict(resp.headers)

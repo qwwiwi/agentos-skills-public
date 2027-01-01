@@ -9,6 +9,7 @@ set -euo pipefail
 USERNAME="${1:?Usage: analyze.sh <username> [top_N] [days]}"
 TOP_N="${2:-5}"
 DAYS="${3:-14}"
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 
 if [ -z "${LOORE_API_KEY:-}" ]; then
     echo "ERROR: LOORE_API_KEY is not set (create a key at https://app.loore.ai -> Настройки -> API и MCP)"
@@ -19,13 +20,16 @@ echo "Analyzing @${USERNAME} -- top ${TOP_N} reels, last ${DAYS} days..."
 echo ""
 
 # The key stays in the environment: it is never interpolated into code or argv.
-python3 - "$USERNAME" "$TOP_N" "$DAYS" <<'PYEOF'
+python3 - "$USERNAME" "$TOP_N" "$DAYS" "$SCRIPTS" <<'PYEOF'
 import json, os, sys, urllib.error, urllib.request
 from datetime import datetime, timezone, timedelta
 
 username = sys.argv[1].lstrip("@")
 top_n = int(sys.argv[2])
 days = int(sys.argv[3])
+sys.path.insert(0, sys.argv[4])
+from loore_key import keyed_request
+
 key = os.environ["LOORE_API_KEY"]
 spend_id = os.environ.get("LOORE_SPEND_AUTHORIZATION_ID", "").strip()
 base = os.environ.get("LOORE_API_BASE", "https://mcp.loore.ai").rstrip("/")
@@ -41,15 +45,11 @@ HINTS = {
 def api_post(method, body, paid=True):
     if paid and spend_id:
         body = {**body, "spend_authorization_id": spend_id}
-    req = urllib.request.Request(
+    req = keyed_request(
         f"{base}/v1/{method}",
+        key,
         data=json.dumps(body).encode("utf-8"),
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:

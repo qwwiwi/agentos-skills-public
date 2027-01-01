@@ -47,6 +47,7 @@ class Sandbox(unittest.TestCase):
             "HOME": str(self.tmp),
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "NO_PROXY": "127.0.0.1",
+            "PYTHONDONTWRITEBYTECODE": "1",
             # A closed port: no test may reach the real Loore API.
             "LOORE_API_BASE": "http://127.0.0.1:9",
             "CANARY": str(self.canary),

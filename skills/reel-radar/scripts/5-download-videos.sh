@@ -16,7 +16,7 @@ echo "downloading reels from $STATE into $VIDS"
 
 # The key stays in the environment, never argv -- argv is world-readable in `ps`.
 PYTHONPATH="$SCRIPTS" python3 - "$STATE" "$VIDS" "$THRESHOLD_MB" <<'PYEOF'
-import json, os, shutil, subprocess, sys, urllib.parse, urllib.request
+import json, os, shutil, subprocess, sys, urllib.request
 
 import _loore
 
@@ -41,17 +41,13 @@ for i, r in enumerate(reels, 1):
         # Both links come from an API answer: https only, the key only to Loore.
         if not signed.startswith("https://"):
             signed = ""
-        link = urllib.parse.urlparse(private)
-        host = link.hostname or ""
-        if link.scheme != "https" or not (host == "loore.ai" or host.endswith(".loore.ai")):
-            private = ""
         if signed:
             # downloadUrl is key-free and lives ~15 minutes: fetch it right away.
             subprocess.check_call(["curl", "-sfL", "--proto", "=https", "--max-time", "300",
                                    "-o", out, "--url", signed])
         elif private:
             # artifact.url needs the key as a Bearer header (kept out of argv).
-            req = urllib.request.Request(private, headers={"Authorization": f"Bearer {key}"})
+            req = _loore.keyed_request(private, key)
             with urllib.request.urlopen(req, timeout=300) as resp, open(out, "wb") as fh:
                 shutil.copyfileobj(resp, fh)
         else:

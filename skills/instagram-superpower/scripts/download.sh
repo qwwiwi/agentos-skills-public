@@ -16,6 +16,7 @@ URL="${1:?Usage: download.sh <instagram-url> [video|audio|transcribe] [slide-ind
 MODE="${2:-video}"
 SLIDE="${3:-}"
 DOWNLOAD_DIR="${DOWNLOAD_DIR:-/tmp/downloads}"
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 
 case "$MODE" in
   auto|video|audio|transcribe) ;;
@@ -30,11 +31,14 @@ fi
 mkdir -p "$DOWNLOAD_DIR"
 
 echo "Requesting the file from Loore..." >&2
-LOCAL_PATH=$(python3 - "$URL" "$DOWNLOAD_DIR" "$SLIDE" <<'PYEOF'
+LOCAL_PATH=$(python3 - "$URL" "$DOWNLOAD_DIR" "$SLIDE" "$SCRIPTS" <<'PYEOF'
 import json, os, re, shutil, sys, urllib.error, urllib.request
 from pathlib import Path
 
 url, out_dir, slide = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+sys.path.insert(0, sys.argv[4])
+from loore_key import keyed_request
+
 base = os.environ.get("LOORE_API_BASE", "https://mcp.loore.ai").rstrip("/")
 spend_id = os.environ.get("LOORE_SPEND_AUTHORIZATION_ID", "").strip()
 
@@ -72,13 +76,10 @@ HINTS = {
     428: "spend approval needed -- see SKILL.md, then export LOORE_SPEND_AUTHORIZATION_ID",
     429: "Loore request budget exhausted -- retry later",
 }
-request = urllib.request.Request(
-    f"{base}/v1/ig-download",
-    data=json.dumps(body).encode("utf-8"),
-    method="POST",
-    headers={"Authorization": f"Bearer {os.environ['LOORE_API_KEY']}", "Content-Type": "application/json"},
-)
 try:
+    request = keyed_request(f"{base}/v1/ig-download", os.environ["LOORE_API_KEY"],
+                            data=json.dumps(body).encode("utf-8"),
+                            headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=300) as response:
         envelope = json.loads(response.read())
 except urllib.error.HTTPError as error:
