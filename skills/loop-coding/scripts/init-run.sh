@@ -5,6 +5,11 @@ set -euo pipefail
 
 SLUG="${1:?task slug required}"
 BASE_DIR="${2:-~/.claude/loop-coding-runs}"
+# The slug goes into a sed program and a directory name.
+if [[ ! "$SLUG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "task slug may contain only latin letters, digits and . _ -" >&2
+  exit 1
+fi
 DATE=$(date -u +%Y-%m-%d)
 RUN_DIR="$BASE_DIR/${DATE}-${SLUG}"
 

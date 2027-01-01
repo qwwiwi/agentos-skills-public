@@ -9,6 +9,7 @@ import csv
 import io
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -224,6 +225,9 @@ def export_png(api_key, chart_id, output_dir, zoom=2, width=None, height=None,
         params.append(f"height={height}")
 
     query = "&".join(params)
+    # The id names the output file: nothing that could leave output_dir.
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", chart_id):
+        raise ValueError(f"unexpected chart id: {chart_id!r}")
 
     for attempt in range(EXPORT_MAX_RETRIES):
         try:

@@ -47,6 +47,8 @@ class Sandbox(unittest.TestCase):
             "HOME": str(self.tmp),
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "NO_PROXY": "127.0.0.1",
+            # A closed port: no test may reach the real Loore API.
+            "LOORE_API_BASE": "http://127.0.0.1:9",
             "CANARY": str(self.canary),
         }
 
@@ -186,6 +188,41 @@ class AuthProfileSync(Sandbox):
         self.run_script(str(script), "--dry-run", "--host", "example.invalid",
                         "--profile-id", "x'; touch \"$CANARY\"; '")
         self.assertFalse(self.canary.exists(), "profile id was executed")
+
+
+class LoopCoding(Sandbox):
+    SCRIPTS = SKILLS / "loop-coding" / "scripts"
+    # Bash evaluates a subscript inside (( )), so a "number" like this runs code.
+    ARITHMETIC = 'BASH_VERSINFO[$(touch "$CANARY")0]'
+
+    def test_iteration_count_file_is_not_executed(self) -> None:
+        (self.tmp / ".iteration-count").write_text(self.ARITHMETIC)
+        (self.tmp / "REVIEW.md").write_text("## Consensus\n- [high] bug\n")
+        self.run_script(str(self.SCRIPTS / "loop-controller.sh"), str(self.tmp))
+        self.assertFalse(self.canary.exists(), "file content was executed")
+
+    def test_phase_number_is_not_executed(self) -> None:
+        self.run_script(str(self.SCRIPTS / "milestone-render.sh"), self.ARITHMETIC)
+        self.assertFalse(self.canary.exists(), "phase was executed")
+
+    def test_module_name_does_not_get_into_generated_test_code(self) -> None:
+        module = "x',()=>{});require('child_process').execSync('id');describe('y"
+        result = self.run_script(str(self.SCRIPTS / "scaffold-tests.sh"), "typescript", module)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(list(self.tmp.glob("tests/*")), [])
+
+    def test_slug_does_not_get_into_the_sed_program(self) -> None:
+        result = self.run_script(str(self.SCRIPTS / "init-run.sh"), "x|g;w stolen;#", str(self.tmp / "runs"))
+        self.assertNotEqual(result.returncode, 0)
+
+
+class TeardownReel(Sandbox):
+    def test_multiline_code_is_rejected(self) -> None:
+        self.env["LOORE_API_KEY"] = "test-key"
+        script = SKILLS / "reels-analytics-for-brokers" / "scripts" / "teardown_reel.sh"
+        result = self.run_script(str(script), "abc\n/escaped", str(self.tmp / "out"))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("invalid reel code", result.stderr)
 
 
 if __name__ == "__main__":

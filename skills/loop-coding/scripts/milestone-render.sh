@@ -5,7 +5,13 @@ set -euo pipefail
 
 PHASE="${1:?phase required}"
 TOTAL="${2:-7}"
-PHASES=("Research" "Audit" "Plan" "Implement" "Review" "Fix-loop" "Ship")
+# (( )) evaluates its operands, so only plain digits may get there.
+if [[ ! "$PHASE" =~ ^[0-9]{1,3}$ || ! "$TOTAL" =~ ^[1-9][0-9]{0,2}$ ]]; then
+  echo "phase and total must be numbers" >&2
+  exit 1
+fi
+
+PHASES=("Research""Audit" "Plan" "Implement" "Review" "Fix-loop" "Ship")
 
 if (( PHASE < 0 || PHASE > TOTAL )); then
   echo "invalid phase: $PHASE (expected 0..$TOTAL)" >&2

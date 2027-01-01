@@ -15,6 +15,8 @@ REVIEW="$RUN_DIR/REVIEW.md"
 
 [[ -f "$COUNT_FILE" ]] || echo 0 > "$COUNT_FILE"
 COUNT=$(cat "$COUNT_FILE")
+# (( )) evaluates its operands, so only plain digits may get there.
+[[ "$COUNT" =~ ^[0-9]{1,3}$ ]] || { echo "invalid iteration count in $COUNT_FILE" >&2; exit 1; }
 
 REMAINING=0
 if [[ -f "$REVIEW" ]]; then
