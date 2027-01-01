@@ -49,6 +49,10 @@ export function installDir(userHome = process.env.HOME) {
   if (!userHome || !isAbsolute(userHome)) {
     throw new UserError('Переменная HOME пуста или не является абсолютным путём.');
   }
+  // The same refusal as in install.sh: .. after a symlink would mean another folder there.
+  if (userHome.split('/').includes('..')) {
+    throw new UserError('В переменной HOME есть «..». Укажите полный путь без него.');
+  }
   return join(userHome, '.local', 'share', 'gigaam-transcribe');
 }
 

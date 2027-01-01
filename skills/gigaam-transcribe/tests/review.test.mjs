@@ -205,11 +205,11 @@ test('the installer refuses symlinks in place of its files', () => {
   }
 });
 
-test('a HOME that is empty or relative is refused before anything is written', () => {
+test('a HOME that is empty, relative or has .. is refused before anything is written', () => {
   const cwd = join(dir, 'nohome');
   mkdirSync(cwd);
   const record = tone('nohome.wav', 1);
-  for (const value of ['', 'relative']) {
+  for (const value of ['', 'relative', `${cwd}/../nohome`, `${cwd}/..`]) {
     const installed = install(value, { cwd });
     assert.equal(installed.status, 1, installed.stderr);
     assert.match(installed.stderr, /HOME/);

@@ -35,6 +35,8 @@ fetch() {
 
 # Before anything is written: an empty or relative HOME would put the folder elsewhere.
 [[ "${HOME:-}" == /* ]] || fail "переменная HOME пуста или не является абсолютным путём."
+# With .. after a symlink the shell and Node would resolve two different folders.
+[[ "$HOME/" != */../* ]] || fail "в переменной HOME есть «..». Укажите полный путь без него."
 TARGET="$HOME/.local/share/gigaam-transcribe"
 
 command -v node >/dev/null 2>&1 || fail "не найден Node.js. Установите версию $NODE_MIN или новее."
