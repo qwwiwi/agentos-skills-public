@@ -22,7 +22,7 @@ Production-tested скиллы от команды EdgeLab — для кодин
 
 | Категория | Скиллов | Что внутри |
 |-----------|---------|------------|
-| **Ресерч** | 10 | perplexity, twitter, transcript, markdown-new, groq-voice, reel-radar, chat-archive, topic-monitor, yt-research, telegram-chip |
+| **Ресерч** | 11 | perplexity, twitter, transcript, markdown-new, groq-voice, gigaam-transcribe, reel-radar, chat-archive, topic-monitor, yt-research, telegram-chip |
 | **Кодинг** | 11 | loop-coding, fast-loop-coding, mcp-builder, mcp-api-build, cross-review, dev-pipeline, server-doctor, agent-browser, senior-brainstorm, remote-agent-desktop, security-audit |
 | **Контент** | 3 | content-engine, present, seo-tune |
 | **Соцсети** | 8 | instagram-superpower, carousel-instagram, reels (устарел – для разбора берите reel-radar), reels-analytics-for-brokers, youtube-producer, youtube-thumbnail, threads-content, twitter (создание) |

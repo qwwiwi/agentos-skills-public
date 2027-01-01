@@ -15,6 +15,7 @@ Production-tested скиллы для Claude Code. Здесь — sanitize-ве�
 | `markdown-new` | Чистое извлечение текста из URL в markdown | available |
 | `transcript` | Транскрипт YouTube-ролика по ссылке через [Loore](https://loore.ai) (`yt_transcript`, публичные субтитры) | available |
 | `groq-voice` | Расшифровка голосовых сообщений (.ogg) через Groq Whisper | available |
+| `gigaam-transcribe` | Расшифровка голосовых и коротких записей на русском на своём компьютере: [GigaAM-Dev](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF) вместо Whisper, только процессор, аудио никуда не отправляется. Нужны Node.js 22+ и ffmpeg | available |
 | `chat-archive` | Анализ архивов Telegram-чатов | available |
 | `telegram-chip` | Telegram user-аккаунт (Telethon): чтение, отправка и экспорт чатов через единый HTTP API | available |
 | `topic-monitor` | Регулярный мониторинг темы | available |
