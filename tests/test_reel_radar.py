@@ -173,6 +173,26 @@ class EnvFile(Radar):
         self.assertFalse(canary.exists(), "the env file was executed")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_shell_forms_are_refused_aloud_not_misread(self) -> None:
+        keys = "LOORE_API_KEY=test-key\nGROQ_KEY=test-key\nTARGET_USER=someone\n"
+        for line in (
+            "TELEGRAM_CHAT_ID=$OTHER",
+            'TELEGRAM_CHAT_ID="${OTHER}"',
+            "TELEGRAM_CHAT_ID=$(cat file)",
+            "export TELEGRAM_CHAT_ID=1 TARGET_USER=other",
+            'TELEGRAM_CHAT_ID="say \\"hi\\""',
+            "TELEGRAM_CHAT_ID=with\\ space",
+        ):
+            with self.subTest(line):
+                result = self.run_radar(keys + line + "\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("line 4", result.stderr)
+
+    def test_export_with_extra_blanks(self) -> None:
+        result = self.run_radar(
+            "export  LOORE_API_KEY=test-key\nexport\tGROQ_KEY=test-key\nTARGET_USER=someone\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_documented_forms_reach_the_steps(self) -> None:
         (self.tmp / "words.json").write_text('[["WORD", "gift"]]', encoding="utf-8")
         self.write_state("reels-top15.json", [{"author": "someone", "url": GOOD_LINK}])
