@@ -103,8 +103,12 @@ apply_fix() {
   which -a openclaw || true
   "$CANONICAL_NODE" "$CANONICAL_ENTRY" --version
 
+  local line
   local -a nvm_nodes=()
-  mapfile -t nvm_nodes < <(list_nvm_nodes || true)
+  # No mapfile: macOS ships bash 3.2.
+  while IFS= read -r line; do
+    nvm_nodes+=("$line")
+  done < <(list_nvm_nodes || true)
   if (( ${#nvm_nodes[@]} > 0 )); then
     local nvm_node
     for nvm_node in "${nvm_nodes[@]}"; do
@@ -149,7 +153,10 @@ apply_fix() {
   launchctl print "gui/$(id -u)/${GATEWAY_LABEL}" 2>/dev/null | egrep 'program =|path =|args ='
 
   local -a remaining_nvm_nodes=()
-  mapfile -t remaining_nvm_nodes < <(list_nvm_nodes || true)
+  # No mapfile: macOS ships bash 3.2.
+  while IFS= read -r line; do
+    remaining_nvm_nodes+=("$line")
+  done < <(list_nvm_nodes || true)
   if (( ${#remaining_nvm_nodes[@]} > 0 )); then
     local remaining_nvm_node
     for remaining_nvm_node in "${remaining_nvm_nodes[@]}"; do
