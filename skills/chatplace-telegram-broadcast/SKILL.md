@@ -264,12 +264,6 @@ attached». Текущий `mediaFileId` в `get_detail` не виден (тол
   уходит сразу**, с `sentAt` встаёт в статус «Запланирована».
 
 ```python
-import datetime as dt
-from zoneinfo import ZoneInfo
-
-tomorrow = dt.datetime.now(ZoneInfo("Europe/Moscow")) + dt.timedelta(days=1)
-send_at = int(tomorrow.replace(hour=11, minute=0, second=0, microsecond=0).timestamp())
-
 m = call("mailings_create", {"botId": BOT_ID, "name": "Эфир – за час"})
 d = call("automations_get_detail", {"automationId": m["automationId"]})
 msg = d["steps"][0]["messages"][0]["id"]
@@ -279,11 +273,22 @@ call("automations_inline_buttons_create", {"messageId": msg, "text": "Войти
                                            "url": "<ссылка участника с UTM>"})
 # 1. Аудитория. Ничего не отправляет.
 call("mailings_update", {"mailingId": m["id"],
-                         "tags": [TAG_REGISTERED], "withoutTags": [TAG_ATTENDED]})
+                         "tags": [TAG_REGISTERED], "withoutTags": [TAG_ATTENDED, TAG_UNSUBSCRIBED]})
 print(call("mailings_predict_clients", {"mailingId": m["id"]}))   # {"count": N}
-# 2. Отправка – после теста себе и «отправляй» от пользователя.
-call("mailings_send", {"mailingId": m["id"],
-                       "sentAt": send_at, "sentTimezone": "Europe/Moscow"})
+```
+
+Дальше – тест себе (раздел ниже) и явное «отправляй» от пользователя. Отправка – отдельным
+запуском, не вместе с созданием:
+
+```python
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+when = dt.datetime.strptime("<ГГГГ-ММ-ДД ЧЧ:ММ>", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow"))
+if when <= dt.datetime.now(when.tzinfo):
+    raise SystemExit("это время уже прошло, уточни у пользователя новое")
+call("mailings_send", {"mailingId": MAILING_ID,
+                       "sentAt": int(when.timestamp()), "sentTimezone": "Europe/Moscow"})
 ```
 
 - `sentAt` – **целый Unix-таймстамп**, не строка: дату строкой (`"ГГГГ-ММ-ДД ЧЧ:ММ"`) API
