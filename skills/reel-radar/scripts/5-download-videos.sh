@@ -16,7 +16,7 @@ echo "downloading reels from $STATE into $VIDS"
 
 # The key stays in the environment, never argv -- argv is world-readable in `ps`.
 PYTHONPATH="$SCRIPTS" python3 - "$STATE" "$VIDS" "$THRESHOLD_MB" <<'PYEOF'
-import json, os, shutil, subprocess, sys, urllib.request
+import json, os, re, shutil, subprocess, sys, urllib.request
 
 import _loore
 
@@ -29,7 +29,12 @@ for i, r in enumerate(reels, 1):
     code = r.get("code", "")
     if not code:
         print(f"[{i}] SKIP no code"); continue
-    out = f"{vids}/{i}_{r.get('author','unknown')}_{code}.mp4"
+    author = r.get("author") or "unknown"
+    # Both go into a file name: only the characters Instagram itself allows.
+    if not (re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(code))
+            and re.fullmatch(r"[A-Za-z0-9._]{1,30}", str(author))):
+        print(f"[{i}] SKIP unexpected characters in code or author"); continue
+    out = f"{vids}/{i}_{author}_{code}.mp4"
     if os.path.exists(out) and os.path.getsize(out) > 0:
         print(f"[{i}] CACHED {out}"); continue
 

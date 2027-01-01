@@ -17,6 +17,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from _links import instagram_url
+
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 log = logging.getLogger("reel-radar.10")
 
@@ -271,7 +273,7 @@ def main() -> int:
             .replace("{TZ_NUM}", f"{i:02d}")
             .replace("{FORMULA_LABEL}", html.escape(formula_label))
             .replace("{HEADLINE}", html.escape(build_headline(r)))
-            .replace("{SOURCE_URL}", html.escape(r.get("url", "")))
+            .replace("{SOURCE_URL}", html.escape(instagram_url(r.get("url")) or "#"))
             .replace("{SOURCE_AUTHOR}", html.escape(r.get("author", "")))
             .replace("{TOPIC}", html.escape(theme))
             .replace("{RELEVANCE_SCORE}", str(r.get("relevance_score", 0)))

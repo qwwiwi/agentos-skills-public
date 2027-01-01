@@ -88,7 +88,7 @@ export TARGET_USER="account"  # эталонный аккаунт ниши, бе
 | `TARGET_USER` | эталонный аккаунт, перекрывает конфиг |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | доставка артефактов |
 | `TELEGRAM_EXPECT_BOT` | ожидаемый username бота, проверка перед отправкой |
-| `REEL_RADAR_ENV` | путь к своему env-файлу вместо `<skill>/.env` |
+| `REEL_RADAR_ENV` | путь к своему env-файлу вместо `<skill>/.env`: строки `ИМЯ=значение`, файл читается как данные – команды и `$(...)` в нём не выполняются |
 | `TOP_FINAL` | сколько ТЗ на выходе, перекрывает `top_final` |
 | `COMPRESS_THRESHOLD_MB` | порог сжатия видео, перекрывает конфиг |
 | `CACHE_TTL_HOURS` | время жизни кэша подписок |
