@@ -15,6 +15,12 @@ fi
 TESTS_DIR="tests"
 [[ -n "$RUN_DIR" && -d "$RUN_DIR/tests" ]] && TESTS_DIR="$RUN_DIR/tests"
 
+# U+2028 and U+2029 end a line in JavaScript: write them as escapes.
+LINE_SEP=$'\xe2\x80\xa8' PARA_SEP=$'\xe2\x80\xa9'
+ESC_LINE='\u2028' ESC_PARA='\u2029'
+JS_NAME=${MODULE//"$LINE_SEP"/$ESC_LINE}
+JS_NAME=${JS_NAME//"$PARA_SEP"/$ESC_PARA}
+
 mkdir -p "$TESTS_DIR"
 SAFE=$(printf '%s' "$MODULE" | tr -cd 'A-Za-z0-9_')
 
@@ -33,10 +39,10 @@ PY
   typescript|ts)
     FILE="$TESTS_DIR/${SAFE}.test.ts"
     cat > "$FILE" <<TS
-// Test skeleton for $MODULE (generated $(date -u +%FT%TZ))
+// Test skeleton (generated $(date -u +%FT%TZ))
 import { describe, it } from 'vitest';
 
-describe('$MODULE', () => {
+describe('$JS_NAME', () => {
   it.todo('smoke');
 });
 TS

@@ -16,7 +16,7 @@ echo "downloading reels from $STATE into $VIDS"
 
 # The key stays in the environment, never argv -- argv is world-readable in `ps`.
 PYTHONPATH="$SCRIPTS" python3 - "$STATE" "$VIDS" "$THRESHOLD_MB" <<'PYEOF'
-import json, os, shutil, subprocess, sys, urllib.parse, urllib.request
+import json, os, re, shutil, subprocess, sys, urllib.request
 
 import _loore
 
@@ -29,7 +29,12 @@ for i, r in enumerate(reels, 1):
     code = r.get("code", "")
     if not code:
         print(f"[{i}] SKIP no code"); continue
-    out = f"{vids}/{i}_{r.get('author','unknown')}_{code}.mp4"
+    author = r.get("author") or "unknown"
+    # Both go into a file name: only the characters Instagram itself allows.
+    if not (re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(code))
+            and re.fullmatch(r"[A-Za-z0-9._]{1,30}", str(author))):
+        print(f"[{i}] SKIP unexpected characters in code or author"); continue
+    out = f"{vids}/{i}_{author}_{code}.mp4"
     if os.path.exists(out) and os.path.getsize(out) > 0:
         print(f"[{i}] CACHED {out}"); continue
 
@@ -41,17 +46,13 @@ for i, r in enumerate(reels, 1):
         # Both links come from an API answer: https only, the key only to Loore.
         if not signed.startswith("https://"):
             signed = ""
-        link = urllib.parse.urlparse(private)
-        host = link.hostname or ""
-        if link.scheme != "https" or not (host == "loore.ai" or host.endswith(".loore.ai")):
-            private = ""
         if signed:
             # downloadUrl is key-free and lives ~15 minutes: fetch it right away.
             subprocess.check_call(["curl", "-sfL", "--proto", "=https", "--max-time", "300",
                                    "-o", out, "--url", signed])
         elif private:
             # artifact.url needs the key as a Bearer header (kept out of argv).
-            req = urllib.request.Request(private, headers={"Authorization": f"Bearer {key}"})
+            req = _loore.keyed_request(private, key)
             with urllib.request.urlopen(req, timeout=300) as resp, open(out, "wb") as fh:
                 shutil.copyfileobj(resp, fh)
         else:

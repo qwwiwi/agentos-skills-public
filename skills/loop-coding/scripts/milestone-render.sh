@@ -6,8 +6,15 @@ set -euo pipefail
 PHASE="${1:?phase required}"
 TOTAL="${2:-7}"
 # (( )) evaluates its operands, so only plain digits may get there.
-if [[ ! "$PHASE" =~ ^[0-9]{1,3}$ || ! "$TOTAL" =~ ^[1-9][0-9]{0,2}$ ]]; then
+if [[ ! "$PHASE" =~ ^[0-9]{1,3}$ || ! "$TOTAL" =~ ^[0-9]{1,3}$ ]]; then
   echo "phase and total must be numbers" >&2
+  exit 1
+fi
+# Decimal, not octal: "08" is eight.
+PHASE=$((10#$PHASE))
+TOTAL=$((10#$TOTAL))
+if (( TOTAL == 0 )); then
+  echo "total must be above zero" >&2
   exit 1
 fi
 

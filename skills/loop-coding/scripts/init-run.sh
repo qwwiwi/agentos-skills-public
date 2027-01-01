@@ -4,10 +4,14 @@
 set -euo pipefail
 
 SLUG="${1:?task slug required}"
-BASE_DIR="${2:-~/.claude/loop-coding-runs}"
+BASE_DIR="${2:-$HOME/.claude/loop-coding-runs}"
 # The slug goes into a sed program and a directory name.
 if [[ "$SLUG" == *[\|\&\\]* || "$SLUG" == *$'\n'* ]]; then
   echo "task slug must not contain | & \\ or a line break" >&2
+  exit 1
+fi
+if [[ "/$SLUG/" == */../* ]]; then
+  echo "task slug must not contain a .. path component" >&2
   exit 1
 fi
 DATE=$(date -u +%Y-%m-%d)
@@ -16,7 +20,7 @@ RUN_DIR="$BASE_DIR/${DATE}-${SLUG}"
 mkdir -p "$RUN_DIR"/{tests,rented-skills}
 
 # Seed templates from skill's templates/ dir, rendering placeholders
-SKILL_DIR="~/.claude/skills/loop-coding"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATE_UTC="$(date -u +%FT%TZ)"
 ITERATION=0
 render() {
@@ -37,7 +41,7 @@ for f in RESEARCH.md AUDIT.md PLAN.md REVIEW.md FIX-LOG.md DEPLOY.md; do
 done
 
 # Ensure persistent sub-skills directory exists
-mkdir -p "$SKILL_DIR/sub-skills"
+mkdir -p "$HOME/.claude/skills/loop-coding/sub-skills"
 
 echo 0 > "$RUN_DIR/.iteration-count"
 echo "$RUN_DIR"

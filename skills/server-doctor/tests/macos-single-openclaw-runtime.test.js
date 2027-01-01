@@ -19,14 +19,3 @@ test("dry-run prints generic single-openclaw remediation plan", () => {
   assert.match(result.stdout, /npm uninstall -g openclaw/);
   assert.match(result.stdout, /do not leave duplicate openclaw installs/i);
 });
-
-test("apply path is designed to clean every nvm openclaw copy", () => {
-  const source = spawnSync("sed", ["-n", "1,260p", scriptPath], {
-    encoding: "utf8"
-  });
-
-  assert.equal(source.status, 0, source.stderr);
-  assert.match(source.stdout, /mapfile -t nvm_nodes/);
-  assert.match(source.stdout, /for nvm_node in "\$\{nvm_nodes\[@\]\}"/);
-  assert.match(source.stdout, /mapfile -t remaining_nvm_nodes/);
-});

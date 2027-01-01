@@ -17,6 +17,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from _links import instagram_url
+
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 log = logging.getLogger("reel-radar.9")
 
@@ -103,6 +105,8 @@ def main() -> int:
         theme = detect_theme(r.get("caption", ""))
         formula = FORMULA_LABELS.get(detect_formula_from_meta(r), "—")
         caption = html.escape((r.get("caption") or "")[:200])
+        url = instagram_url(r.get("url"))
+        link = f'<a href="{html.escape(url)}" target="_blank">open</a>' if url else "—"
         rows.append(
             "<tr>"
             f'<td><span class="rank">{i:02d}</span></td>'
@@ -113,7 +117,7 @@ def main() -> int:
             f'<td class="num">{fmt_num(r.get("comment_count",0))}</td>'
             f'<td class="num">{fmt_er(r)}</td>'
             f'<td>{html.escape(formula)}</td>'
-            f'<td><a href="{html.escape(r.get("url",""))}" target="_blank">open</a></td>'
+            f'<td>{link}</td>'
             "</tr>"
         )
 
@@ -134,7 +138,7 @@ def main() -> int:
         .replace("{RELEVANT_COUNT}", str(len(relevant)))
         .replace("{MEDIAN_VIEWS}", fmt_num(statistics.median(views) if views else 0))
         .replace("{MEDIAN_ER}", f"{statistics.median(ers):.2f}" if ers else "0")
-        .replace("{TOP_ACCOUNT}", "@" + top_author)
+        .replace("{TOP_ACCOUNT}", "@" + html.escape(top_author))
         .replace("{TOP_FORMULA}", top_formula_label)
         .replace("{ROWS}", "\n".join(rows))
         .replace("{GENERATED_AT}", now)

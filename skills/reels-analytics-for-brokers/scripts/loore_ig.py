@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from loore import LooreError, api_key, call
+from loore import LooreError, api_key, call, keyed_request
 
 log = logging.getLogger("loore-ig")
 
@@ -310,8 +310,12 @@ def cmd_download(client: Client, code: str, out: Path) -> int:
     signed = result.get("downloadUrl")
     if isinstance(signed, str) and signed.startswith("https://"):
         request = urllib.request.Request(signed)
-    elif isinstance(artifact.get("url"), str) and artifact["url"].startswith("https://"):
-        request = urllib.request.Request(artifact["url"], headers={"Authorization": f"Bearer {client.key}"})
+    elif isinstance(artifact.get("url"), str) and artifact["url"]:
+        try:
+            request = keyed_request(artifact["url"], client.key)
+        except ValueError as err:
+            log.error("%s", err)
+            return 2
     else:
         log.error("ig-download returned no file link")
         return 4

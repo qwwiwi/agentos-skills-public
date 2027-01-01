@@ -73,10 +73,67 @@ log(){ printf '\n\033[1;33m[run] %s\033[0m\n' "$*"; }
 # Keys come from the environment only -- never from a file inside the skill.
 # Optionally keep them in a local, git-ignored env file next to the skill:
 #   LOORE_API_KEY=...  LOORE_SPEND_AUTHORIZATION_ID=...  GROQ_KEY=...  TELEGRAM_BOT_TOKEN=...  TELEGRAM_CHAT_ID=...
+# The file is read as data, never executed: one NAME=value per line, optional `export` and
+# quotes, a leading ~/ or $HOME/ in the value means the home folder. Other names are ignored,
+# and so is (with a warning) a line that only a shell could read: $VAR, $(...), escapes.
+load_env_file(){
+  local line name value prefix tail quoted bad number=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    number=$((number + 1))
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in ''|'#'*) continue ;; esac
+    [[ "$line" =~ ^export[[:space:]]+(.*)$ ]] && line="${BASH_REMATCH[1]}"
+    if [[ ! "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]]; then
+      echo "WARN: $1 line $number is not NAME=value, ignored" >&2
+      continue
+    fi
+    name="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    case "$name" in
+      LOORE_API_KEY|LOORE_SPEND_AUTHORIZATION_ID|GROQ_KEY|GROQ_API_KEY) ;;
+      TELEGRAM_BOT_TOKEN|TELEGRAM_CHAT_ID|TELEGRAM_EXPECT_BOT) ;;
+      TARGET_USER|CODE_WORDS_FILE|WATCHLIST|TOP_FINAL|COMPRESS_THRESHOLD_MB|CACHE_TTL_HOURS) ;;
+      FORCE_CTA_CODE|FORCE_CTA_BENEFIT|FORCE_CTA_BRIDGE_LEAD) ;;
+      *) echo "WARN: $1: $name is not a reel-radar setting, ignored" >&2; continue ;;
+    esac
+    quoted="" bad=""
+    case "$value" in
+      \"*) quoted='"'; value="${value#\"}" ;;
+      \'*) quoted="'"; value="${value#\'}" ;;
+      *)
+        value="${value%%[[:space:]]#*}"
+        value="${value%"${value##*[![:space:]]}"}" ;;
+    esac
+    if [ -n "$quoted" ]; then
+      # Only blanks or a comment may follow the closing quote.
+      tail="${value#*"$quoted"}"
+      [[ "$value" == *"$quoted"* && "$tail" =~ ^[[:space:]]*(#.*)?$ ]] || bad=1
+      value="${value%%"$quoted"*}"
+    elif [[ "$value" =~ [[:space:]][A-Z][A-Z0-9_]*= ]]; then
+      bad=1
+    fi
+    for prefix in '~/' '$HOME/' '${HOME}/'; do
+      if [[ "$value" == "$prefix"* ]]; then
+        value="$HOME/${value#"$prefix"}"
+        break
+      fi
+    done
+    # Single quotes are literal in a shell too; elsewhere these characters mean something.
+    if [ "$quoted" != "'" ] && [[ "$value" == *['$`\']* ]]; then
+      bad=1
+    fi
+    if [ -n "$bad" ]; then
+      echo "WARN: $1 line $number ($name) needs a shell, ignored: write a plain NAME=value" >&2
+      continue
+    fi
+    export "$name=$value"
+  done < "$1"
+}
+
 ENV_FILE="${REEL_RADAR_ENV:-$SKILL_ROOT/.env}"
 if [ -f "$ENV_FILE" ]; then
-  # shellcheck disable=SC1090
-  source "$ENV_FILE"
+  load_env_file "$ENV_FILE"
 fi
 
 # Instagram data comes from Loore (https://docs.loore.ai); paid calls are covered by
