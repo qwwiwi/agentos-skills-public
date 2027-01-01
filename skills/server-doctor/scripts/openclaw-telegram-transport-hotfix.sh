@@ -390,6 +390,7 @@ remote_apply() {
 dispatch_remote_self() {
   local host="$1"
   local remote_mode="$2"
+  [[ "$host" != -* ]] || die "--host must not start with a dash"
 
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "bash -s -- $remote_mode" < "$0"
 }

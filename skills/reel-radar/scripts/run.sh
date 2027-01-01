@@ -90,39 +90,39 @@ GROQ_KEY="${GROQ_KEY:-${GROQ_API_KEY:-}}"; export GROQ_KEY
 [ -n "${GROQ_KEY:-}" ] || { echo "ERR: GROQ_KEY is empty (get a key at https://console.groq.com)" >&2; exit 3; }
 
 # Reference account: env wins, otherwise config/defaults.json must be filled.
-TARGET_USER="${TARGET_USER:-$(python3 -c "
+TARGET_USER="${TARGET_USER:-$(python3 -c '
 import json,sys
-try: print(json.load(open('$CONFIG')).get('target_user','') or '')
-except Exception: print('')
-")}"
+try: print(json.load(open(sys.argv[1])).get("target_user","") or "")
+except Exception: print("")
+' "$CONFIG")}"
 export TARGET_USER
 [ -n "$TARGET_USER" ] || { echo "ERR: target account not set. export TARGET_USER=<instagram_login> or fill \"target_user\" in $CONFIG" >&2; exit 3; }
 
 is_done(){
   [ "$RESUME" = "1" ] || return 1
   [ -f "$PROGRESS" ] || return 1
-  python3 -c "
+  python3 -c '
 import json, sys
 try:
-    p = json.load(open('$PROGRESS'))
-    sys.exit(0 if p.get('$1') == 'done' else 1)
+    p = json.load(open(sys.argv[1]))
+    sys.exit(0 if p.get(sys.argv[2]) == "done" else 1)
 except Exception:
     sys.exit(1)
-"
+' "$PROGRESS" "$1"
 }
 
 mark_done(){
-  python3 -c "
-import json, os, datetime
-p = '$PROGRESS'
+  python3 -c '
+import json, os, sys, datetime
+p = sys.argv[1]
 d = {}
 if os.path.exists(p):
     try: d = json.load(open(p))
     except Exception: d = {}
-d['$1'] = 'done'
-d['timestamp'] = datetime.datetime.now().isoformat(timespec='seconds')
-json.dump(d, open(p,'w'), indent=2)
-"
+d[sys.argv[2]] = "done"
+d["timestamp"] = datetime.datetime.now().isoformat(timespec="seconds")
+json.dump(d, open(p,"w"), indent=2)
+' "$PROGRESS" "$1"
 }
 
 # --- STEP 1: following ---
