@@ -1,6 +1,6 @@
 ---
 name: content-engine
-version: 5.0.0
+version: 6.0.0
 description: >
   Content engine. Classify incoming content, write posts, market reports, YouTube scripts,
   X posts, market reviews, voice/audio routing, cross-post, screenshot handling.
@@ -9,7 +9,14 @@ description: >
   audio or voice message.
 ---
 
-# Content Engine v5
+# Content Engine v6
+
+## 0. Storage
+
+Ideas, library, sources, drafts, tone of voice, stance and channel profiles are plain files
+in one local folder: `$CONTENT_STORE`, by default `~/content-store/`. File list, entry
+format and write commands: `skills/content-engine/references/local-store.md`.
+A new, empty folder is fine: files appear on the first write.
 
 ## 1. Routing matrix
 
@@ -18,8 +25,8 @@ description: >
 | YouTube link | `skills/transcript/SKILL.md` → transcript |
 | X/Twitter link | `skills/twitter/SKILL.md` → tweet content |
 | Voice/audio (.ogg) | `skills/groq-voice/SKILL.md` → transcription |
-| Web link | `skills/markdown-new/SKILL.md` (fallback: `skills/chromium/SKILL.md`) |
-| Market request | `skills/market-data/SKILL.md` → data + indicators |
+| Web link | `skills/markdown-new/SKILL.md` (fallback: `skills/agent-browser/SKILL.md`) |
+| Market request | `skills/perplexity-research/SKILL.md` → data with sources |
 | Screenshot/image | Vision models (describe content, extract text) |
 
 Extract content via routing matrix **before** command routing.
@@ -31,10 +38,10 @@ Extract content via routing matrix **before** command routing.
 | Command | Action |
 |---------|----------|
 | "write a post" / "make a post" | Post pipeline (§3) |
-| "record idea" | Save to ideas storage |
-| "this is my stance" / "my position" | Update stance/core |
-| "save as reference" | Save to library (is_reference: true) |
-| "save" | Save to sources |
+| "record idea" | Append to `$STORE/ideas.json` (status: new) |
+| "this is my stance" / "my position" | Update `$STORE/stance.md` |
+| "save as reference" | Append to `$STORE/library.json` (is_reference: true) |
+| "save" | Append to `$STORE/sources.json` |
 
 **No explicit command → ASK:**
 
@@ -45,17 +52,16 @@ Never guess intent.
 
 ## 3. Post pipeline (10 steps)
 
-1. **Channel.** Crypto/macro → main channel. Ambiguous → ask.
-2. **Idea.** From user or from ideas storage -- suggest 2-3. After approval → mark status in_progress.
-3. **Persona Lock.** Load from channel profile. Override per-task only if explicitly requested.
+1. **Channel.** Pick from `$STORE/channels.json`. Ambiguous or empty → ask.
+2. **Idea.** From user or from `$STORE/ideas.json` -- suggest 2-3. After approval → mark status in_progress.
+3. **Persona Lock.** Load from the channel profile in `$STORE/channels.json`. Override per-task only if explicitly requested.
 4. **Context (required sources):**
-   - TOV (Tone of Voice): load from your TOV storage
-   - Channel profile: load from channel profiles storage
-   - Library (3-5 posts): load from library storage
-   - Stance (crypto/macro): load from stance/core storage
-   - Local mirrors as fallback if storage unavailable
+   - TOV (Tone of Voice): `$STORE/TONE_OF_VOICE.md`
+   - Channel profile: `$STORE/channels.json`
+   - Library (3-5 posts): `$STORE/library.json`
+   - Stance: `$STORE/stance.md`
 5. **Pre-draft brief.** 1 thesis, 2-4 supporting points, sources. Show to user or go straight to draft (simple tasks).
-6. **Draft.** Opus subagent. Pass: persona lock + TOV + library + task. Save to drafts storage.
+6. **Draft.** Opus subagent. Pass: persona lock + TOV + library + task. Append to `$STORE/drafts.json`.
 7. **Fact-check (BEFORE humanizer!).** Verify: numbers not from API, historical dates, quotes, names. Links only from sources, never invented.
 8. **Humanizer.** 3 passes per `skills/content-engine/references/humanizer-patterns.md`. DO NOT touch: facts, numbers, levels, position, categoricality.
 9. **Show.** Draft + fact-check to user. Silently, without listing steps. Apply edits verbatim, don't soften. Ask: "One-time edit or add to TOV?"
@@ -66,15 +72,16 @@ Never guess intent.
 | Situation | Action |
 |----------|----------|
 | Library empty | Write by TOV + stance, warn: "Library empty, style may be imprecise" |
-| Storage unavailable | Local mirrors, mark [unverified] |
+| No TOV / stance / channel file yet | Ask the user, offer to save the answers to the store |
+| Broken JSON in the store | Do not overwrite, show the error to the user |
 | Stance conflict | Ask user: update stance or one-time exception? |
 | Cross-post | One draft → adapt for each channel (TOV + profile for each) |
 
 ## 5. Market report
 
 On "what's the market doing" / "market overview":
-1. Use `skills/market-data/SKILL.md` to collect data (BTC, RSI, F&G, OI, funding, liquidations, SPY, Fed).
-2. Apply stance from stance/core storage.
+1. Collect the indicators with `skills/perplexity-research/SKILL.md` or the data sources you have. A number without a source does not go into the report.
+2. Apply the position from `$STORE/stance.md`.
 3. Format: price → indicators → macro → conclusion through user's position.
 
 ## 6. YouTube
@@ -88,13 +95,13 @@ Clarify format with user: Shorts / 5-7 min / 15-20 / 30+. Outline → approval �
 | Bank | Purpose |
 |------|----------|
 | Content ideas | Posts, videos |
-| Project ideas (status=pipeline) | NOT for content |
+| Project ideas (your task tracker) | NOT for content |
 
 ## 8. TOV update (every 5 posts)
 
-1. Get learnings from storage -- edits for the period.
-2. Get library -- recent originals.
-3. Patterns (minimum 2 repetitions) → suggest 2-5 rules → after "yes" → update TOV storage.
+1. Read `$STORE/learnings.json` -- the user's edits for the period.
+2. Read `$STORE/library.json` -- recent originals.
+3. Patterns (minimum 2 repetitions) → suggest 2-5 rules → after "yes" → update `$STORE/TONE_OF_VOICE.md`.
 
 ## 9. Rights and rules
 
@@ -106,4 +113,5 @@ Clarify format with user: Shorts / 5-7 min / 15-20 / 30+. Outline → approval �
 - Library = main style source.
 - Humanizer pass -- MANDATORY between fact-check and show.
 - Persona Lock -- MANDATORY before draft.
-- Storage commands: full reference in `skills/content-engine/references/storage-commands.md`.
+- Every user edit of a draft → append to `$STORE/learnings.json`.
+- Storage commands: full reference in `skills/content-engine/references/local-store.md`.
