@@ -40,17 +40,23 @@ for example `/tmp/entry.json` = `{"text": "...", "status": "new"}`:
 
 ```bash
 python3 - ideas /tmp/entry.json <<'EOF'
-import datetime, json, os, sys
+import datetime, fcntl, json, os, sys, tempfile
 from pathlib import Path
 
 store = Path(os.environ.get("CONTENT_STORE") or "~/content-store").expanduser()
 store.mkdir(parents=True, exist_ok=True)
-path = store / f"{sys.argv[1]}.json"
-data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-now = datetime.datetime.now(datetime.timezone.utc)
-key = now.strftime("%Y%m%dT%H%M%S%f")
-data[key] = {"created": now.isoformat(), **json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))}
-path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+with (store / ".lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)  # one writer at a time, until the block ends
+    path = (store / f"{sys.argv[1]}.json").resolve()
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    now = datetime.datetime.now(datetime.timezone.utc)
+    key = now.strftime("%Y%m%dT%H%M%S%f")
+    data[key] = {"created": now.isoformat(), **json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))}
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as new:
+        new.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    os.chmod(new.name, mode)
+    os.replace(new.name, path)
 print(key)
 EOF
 ```
@@ -60,14 +66,23 @@ Change fields of an entry (file name, id, JSON file with the new values), for ex
 
 ```bash
 python3 - ideas "<ID>" /tmp/patch.json <<'EOF'
-import json, os, sys
+import fcntl, json, os, sys, tempfile
 from pathlib import Path
 
 store = Path(os.environ.get("CONTENT_STORE") or "~/content-store").expanduser()
-path = store / f"{sys.argv[1]}.json"
-data = json.loads(path.read_text(encoding="utf-8"))
-data[sys.argv[2]].update(json.loads(Path(sys.argv[3]).read_text(encoding="utf-8")))
-path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+store.mkdir(parents=True, exist_ok=True)
+with (store / ".lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)  # one writer at a time, until the block ends
+    path = (store / f"{sys.argv[1]}.json").resolve()
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if sys.argv[1] == "channels":
+        data.setdefault(sys.argv[2], {})  # a new channel profile; other ids must exist
+    data[sys.argv[2]].update(json.loads(Path(sys.argv[3]).read_text(encoding="utf-8")))
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as new:
+        new.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    os.chmod(new.name, mode)
+    os.replace(new.name, path)
 EOF
 ```
 
@@ -76,6 +91,8 @@ Reading is your file reading tool, or a short `python3` filter by `status`.
 ## Rules
 
 - Broken JSON is never overwritten: stop, show the error, restore the file from a backup.
-- A shared store: read, change and write in one step, do not keep a stale copy in memory.
+- A shared store: write the `*.json` files only with the two commands above, never with a file
+  editing tool. They take a lock (`$STORE/.lock`) and replace the file in one step, so writers
+  do not overwrite each other.
 - `ensure_ascii=False` always, so that non-Latin text stays readable.
 - The store holds your unpublished texts: keep it out of public repositories.

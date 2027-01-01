@@ -40,7 +40,7 @@ Extract content via routing matrix **before** command routing.
 | "write a post" / "make a post" | Post pipeline (§3) |
 | "record idea" | Append to `$STORE/ideas.json` (status: new) |
 | "this is my stance" / "my position" | Update `$STORE/stance.md` |
-| "save as reference" | Append to `$STORE/library.json` (is_reference: true) |
+| "save as reference" / "add to library" | Append to `$STORE/library.json` (is_reference: true) |
 | "save" | Append to `$STORE/sources.json` |
 
 **No explicit command → ASK:**
@@ -106,7 +106,7 @@ Clarify format with user: Shorts / 5-7 min / 15-20 / 30+. Outline → approval �
 ## 9. Rights and rules
 
 - **ideas, sources, drafts** -- without asking.
-- **library** -- only after "add to library".
+- **library** -- only on "save as reference" / "add to library" (a "yes" to the offer after publishing counts).
 - **TOV** -- only on explicit request.
 - Draft ALWAYS show to user.
 - Publish -- ONLY on command.
